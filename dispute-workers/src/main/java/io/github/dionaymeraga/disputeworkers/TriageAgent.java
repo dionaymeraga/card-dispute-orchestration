@@ -1,5 +1,7 @@
 package io.github.dionaymeraga.disputeworkers;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -9,6 +11,8 @@ import java.util.Map;
 
 @Component
 public class TriageAgent {
+
+    private static final Logger log = LoggerFactory.getLogger(TriageAgent.class);
 
     private final RestClient claude;
 
@@ -23,7 +27,7 @@ public class TriageAgent {
     public String ask(String prompt) {
         Map<String, Object> request = Map.of(
                 "model", "claude-haiku-5-5",
-                "max_tokens", 500,
+                "max_tokens", 1000,
                 "messages", List.of(Map.of("role", "user", "content", prompt)));
 
         Map<?, ?> response = claude.post()
@@ -31,6 +35,10 @@ public class TriageAgent {
                 .body(request)
                 .retrieve()
                 .body(Map.class);
+
+        if ("max_tokens".equals(response.get("stop_reason"))) {
+            log.warn("The agent's answer was cut off at the token limit");
+        }
 
         List<?> content = (List<?>) response.get("content");
         for (Object block : content) {

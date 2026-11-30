@@ -2,6 +2,9 @@ package io.github.dionaymeraga.disputeworkers;
 
 import io.camunda.client.annotation.JobWorker;
 import io.camunda.client.annotation.Variable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -12,8 +15,16 @@ import java.util.Map;
 @Component
 public class ChargebackWorker {
 
-    private final RestClient cardSystem = RestClient.create("http://localhost:8080");
-    private final RestClient scheme = RestClient.create("http://localhost:8082");
+    private static final Logger log = LoggerFactory.getLogger(ChargebackWorker.class);
+
+    private final RestClient cardSystem;
+    private final RestClient scheme;
+
+    public ChargebackWorker(@Value("${card-system.url}") String cardSystemUrl,
+                            @Value("${scheme.url}") String schemeUrl) {
+        this.cardSystem = RestClient.create(cardSystemUrl);
+        this.scheme = RestClient.create(schemeUrl);
+    }
 
     @JobWorker(type = "initiate-chargeback")
     public Map<String, Object> initiateChargeback(
@@ -29,6 +40,7 @@ public class ChargebackWorker {
                 .retrieve()
                 .body(Map.class);
 
+        // The PAN is only held here, for this one call. It never becomes a process variable.
         Map<?, ?> card = cardSystem.get()
                 .uri("/cards/{cardId}/pan", transaction.get("cardId"))
                 .retrieve()
@@ -48,11 +60,13 @@ public class ChargebackWorker {
                     .retrieve()
                     .body(Map.class);
 
+            log.info("Chargeback {} filed for {}", chargeback.get("caseId"), transactionId);
             return Map.of(
                     "chargebackCaseId", chargeback.get("caseId"),
                     "chargebackStatus", "FILED");
 
         } catch (HttpClientErrorException.Conflict alreadyFiled) {
+            log.info("Chargeback for {} was already filed, treating it as done", transactionId);
             return Map.of("chargebackStatus", "ALREADY_FILED");
         }
     }
