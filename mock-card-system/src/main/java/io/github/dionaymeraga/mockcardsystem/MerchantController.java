@@ -16,10 +16,8 @@ public class MerchantController {
 
     @GetMapping("/merchants/{id}")
     public ResponseEntity<Merchant> getMerchant(@PathVariable String id) {
-        Merchant merchant = store.findById(id);
-        if (merchant == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(merchant);
+        return store.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 }

@@ -3,6 +3,7 @@ package io.github.dionaymeraga.mockcardsystem;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.Optional;
 
 @Component
 public class MerchantStore {
@@ -14,7 +15,7 @@ public class MerchantStore {
             "m-fashion", new Merchant("m-fashion", "Urban Style", "Clothing", 1.1)
     );
 
-    public Merchant findById(String id) {
-        return merchants.get(id);
+    public Optional<Merchant> findById(String id) {
+        return Optional.ofNullable(merchants.get(id));
     }
 }
